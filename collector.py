@@ -518,6 +518,15 @@ def fetch_twelvedata_gold(now_utc):
     return None
 
 
+def is_weekend(now_utc) -> bool:
+    # Fri 17:00 ET - Sun 17:00 ET: FX market closed.
+    from zoneinfo import ZoneInfo
+    et = now_utc.astimezone(ZoneInfo("America/New_York"))
+    return (et.weekday() == 5 or
+            (et.weekday() == 4 and et.hour >= 17) or
+            (et.weekday() == 6 and et.hour < 17))
+
+
 def fetch_prices(now_utc) -> dict:
     target_time = now_utc.replace(minute=0, second=0, microsecond=0) - timedelta(hours=1)
 
@@ -532,12 +541,7 @@ def fetch_prices(now_utc) -> dict:
     # 3. 未取得のペアを Dukascopy (fetch_h1_close) でフォールバック
     # Weekend (Fri 17:00 ET - Sun 17:00 ET): market closed, prices do not
     # exist and the slow fallback only burns Actions minutes. Skip it.
-    from zoneinfo import ZoneInfo
-    et = now_utc.astimezone(ZoneInfo("America/New_York"))
-    weekend = (et.weekday() == 5 or
-               (et.weekday() == 4 and et.hour >= 17) or
-               (et.weekday() == 6 and et.hour < 17))
-    if weekend:
+    if is_weekend(now_utc):
         log("price: weekend, Dukascopy fallback skipped")
         log(f"price: {len(prices)}/10 pairs found")
         upsert_ohlc()
@@ -657,6 +661,9 @@ def main():
     import csv
 
     now_utc = datetime.datetime.now(datetime.timezone.utc)
+    if is_weekend(now_utc):
+        log("[main] Weekend (market closed), skipping collection.")
+        return 0
     now_jst = now_utc.astimezone(JST)
     timestamp_jst = now_jst.isoformat(timespec="seconds")
 

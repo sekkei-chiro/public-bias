@@ -530,6 +530,18 @@ def fetch_prices(now_utc) -> dict:
         prices['XAUUSD'] = gold
 
     # 3. 未取得のペアを Dukascopy (fetch_h1_close) でフォールバック
+    # Weekend (Fri 17:00 ET - Sun 17:00 ET): market closed, prices do not
+    # exist and the slow fallback only burns Actions minutes. Skip it.
+    from zoneinfo import ZoneInfo
+    et = now_utc.astimezone(ZoneInfo("America/New_York"))
+    weekend = (et.weekday() == 5 or
+               (et.weekday() == 4 and et.hour >= 17) or
+               (et.weekday() == 6 and et.hour < 17))
+    if weekend:
+        log("price: weekend, Dukascopy fallback skipped")
+        log(f"price: {len(prices)}/10 pairs found")
+        upsert_ohlc()
+        return prices
     for pair in PAIRS:
         if pair not in prices:
             try:

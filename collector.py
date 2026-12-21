@@ -586,7 +586,9 @@ def upsert_ohlc():
         rows[key] = {"bar_start_jst": key[0], "pair": pair,
                      "open": fmt_price(pair, o), "high": fmt_price(pair, h),
                      "low": fmt_price(pair, l), "close": fmt_price(pair, c)}
-    OHLC_BUFFER.clear()
+    # Keep OHLC_BUFFER: gap-row creation and price backfill in main()
+    # still need the exact bars after fetch_prices returns. One
+    # process = one run, so the buffer does not grow across runs.
     os.makedirs(os.path.dirname(OHLC_PATH), exist_ok=True)
     with open(OHLC_PATH, "w", newline="", encoding="utf-8") as f:
         writer = _csv.DictWriter(f, fieldnames=OHLC_HEADER)
@@ -641,8 +643,13 @@ def _missing_target_cells(row):
     return False
 
 
-def _apply_backfill(rows, hour_keys, prices, fxssi, ig, bigboss=None):
-    # Fills missing (empty) cells in existing rows with retrieved values
+def _apply_backfill(rows, hour_keys, prices, fxssi, ig, bigboss=None,
+                    current_hour_key=None):
+    # Fills missing (empty) cells in existing rows with retrieved values.
+    # Price must be the exact bar (row hour - 1h): the prices dict only
+    # holds the latest completed bar, so it is exact only for the current
+    # hour's rows; older rows take the close from OHLC_BUFFER instead.
+    ohlc_close = {(ts, pair): cl for ts, pair, o, h, l, cl in OHLC_BUFFER}
     filled_count = 0
     for row in rows:
         if len(row) < 8:
@@ -651,9 +658,19 @@ def _apply_backfill(rows, hour_keys, prices, fxssi, ig, bigboss=None):
         pair = row[1]
         row_key = _hour_key(ts)
         if row_key in hour_keys:
-            if not row[6].strip() and prices and prices.get(pair) is not None:
-                row[6] = fmt_price(pair, prices.get(pair))
-                filled_count += 1
+            if not row[6].strip():
+                exact = None
+                try:
+                    hour_jst = datetime.strptime(row_key, '%Y-%m-%d %H').replace(tzinfo=JST)
+                    exact = ohlc_close.get(
+                        (int((hour_jst - timedelta(hours=1)).timestamp()), pair))
+                except Exception:
+                    exact = None
+                if exact is None and row_key == current_hour_key and prices:
+                    exact = prices.get(pair)
+                if exact is not None:
+                    row[6] = fmt_price(pair, exact)
+                    filled_count += 1
             if not row[4].strip() and fxssi and fxssi.get(pair) is not None:
                 row[4] = fmt_pct(fxssi.get(pair))
                 filled_count += 1
@@ -744,7 +761,8 @@ def main():
     prices = fetch_prices(now_utc)
 
     if need_backfill:
-        filled = _apply_backfill(rows, backfill_keys, prices, fxssi, ig, bigboss)
+        filled = _apply_backfill(rows, backfill_keys, prices, fxssi, ig, bigboss,
+                                current_hour_key=current_hour_key)
         if filled > 0:
             log(f"[main] Backfilled {filled} cells. Saving changes.")
             with open(CSV_PATH, "w", newline="", encoding="utf-8") as f:
@@ -815,7 +833,8 @@ def main():
                 reader = csv.reader(f)
                 header = next(reader)
                 rows = list(reader)
-            filled = _apply_backfill(rows, backfill_keys, prices, fxssi, ig, bigboss)
+            filled = _apply_backfill(rows, backfill_keys, prices, fxssi, ig, bigboss,
+                                current_hour_key=current_hour_key)
             if filled > 0:
                 with open(CSV_PATH, "w", newline="", encoding="utf-8") as f:
                     writer = csv.writer(f)

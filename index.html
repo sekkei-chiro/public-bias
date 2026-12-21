@@ -342,6 +342,13 @@ function addClickWheelZoom(chart, el, maxTo, minFrom) {
     }
   }, { passive: false });
 }
+function isWeekendTime(t) {
+  // Fri 17:00 ET - Sun 17:00 ET
+  const et = new Date(new Date(t * 1000).toLocaleString("en-US",
+    { timeZone: "America/New_York" }));
+  const d = et.getDay(), h = et.getHours();
+  return d === 6 || (d === 5 && h >= 17) || (d === 0 && h < 17);
+}
 function renderBiasChart(rows) {
   const el = document.getElementById("bias-chart");
   if (!el || typeof LightweightCharts === "undefined") return null;
@@ -381,6 +388,7 @@ function renderBiasChart(rows) {
                { time: data[data.length - 1].time, value: 50 }]);
   // Price line on the left scale, as in the original Bias chart.
   const priceData = [...priceByTime.entries()].sort((a, b) => a[0] - b[0])
+    .filter(([time]) => !isWeekendTime(time))
     .map(([time, value]) => ({ time, value }));
   if (priceData.length) {
     const priceLine = chart.addSeries(LightweightCharts.LineSeries, {

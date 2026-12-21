@@ -367,8 +367,10 @@ function renderBiasChart(rows) {
   const data = [];
   if (sorted.length) {
     const m = new Map(sorted);
-    for (let t = sorted[0][0]; t <= sorted[sorted.length - 1][0]; t += 3600)
+    for (let t = sorted[0][0]; t <= sorted[sorted.length - 1][0]; t += 3600) {
+      if (isWeekendTime(t)) continue;
       data.push(m.has(t) ? { time: t, value: m.get(t) } : { time: t });
+    }
   }
   if (!data.length) return null;
   const chart = LightweightCharts.createChart(el, lwcOptions());
@@ -387,27 +389,16 @@ function renderBiasChart(rows) {
   mid.setData([{ time: data[0].time, value: 50 },
                { time: data[data.length - 1].time, value: 50 }]);
   // Price line on the left scale, as in the original Bias chart.
-  // One series per segment so the line breaks across weekends
-  // (whitespace points do not break LWC lines).
-  const segments = [[]];
-  for (const [time, value] of
-       [...priceByTime.entries()].sort((a, b) => a[0] - b[0])) {
-    if (isWeekendTime(time)) continue;
-    const seg = segments[segments.length - 1];
-    if (seg.length && time - seg[seg.length - 1].time > 7200)
-      segments.push([]);
-    segments[segments.length - 1].push({ time, value });
-  }
-  if (segments.some(seg => seg.length)) {
-    for (const seg of segments) {
-      if (!seg.length) continue;
-      const priceLine = chart.addSeries(LightweightCharts.LineSeries, {
-        color: cssVar("--price"), lineWidth: 2, priceScaleId: "left",
-        priceLineVisible: false, lastValueVisible: false,
-        crosshairMarkerVisible: false,
-      });
-      priceLine.setData(seg);
-    }
+  const priceData = [...priceByTime.entries()].sort((a, b) => a[0] - b[0])
+    .filter(([time]) => !isWeekendTime(time))
+    .map(([time, value]) => ({ time, value }));
+  if (priceData.length) {
+    const priceLine = chart.addSeries(LightweightCharts.LineSeries, {
+      color: cssVar("--price"), lineWidth: 2, priceScaleId: "left",
+      priceLineVisible: false, lastValueVisible: false,
+      crosshairMarkerVisible: false,
+    });
+    priceLine.setData(priceData);
     chart.priceScale("left").applyOptions({ visible: true,
       borderColor: cssVar("--border") });
   }

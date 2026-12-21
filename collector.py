@@ -572,6 +572,8 @@ def upsert_ohlc():
             for row in _csv.DictReader(f):
                 rows[(row["bar_start_jst"], row["pair"])] = row
     for ts, pair, o, h, l, c in OHLC_BUFFER:
+        if is_weekend(_dt.datetime.fromtimestamp(ts, timezone.utc)):
+            continue
         bar_jst = _dt.datetime.fromtimestamp(ts, timezone.utc).astimezone(JST)
         key = (bar_jst.isoformat(timespec="seconds"), pair)
         rows[key] = {"bar_start_jst": key[0], "pair": pair,

@@ -347,7 +347,7 @@ function isWeekendTime(t) {
   const et = new Date(new Date(t * 1000).toLocaleString("en-US",
     { timeZone: "America/New_York" }));
   const d = et.getDay(), h = et.getHours();
-  return d === 6 || (d === 5 && h >= 17) || (d === 0 && h < 17);
+  return d === 6 || (d === 5 && h >= 16) || (d === 0 && h < 17);
 }
 function renderBiasChart(rows) {
   const el = document.getElementById("bias-chart");

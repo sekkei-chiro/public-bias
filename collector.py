@@ -522,6 +522,13 @@ def is_weekend(now_utc) -> bool:
     # Fri 17:00 ET - Sun 17:00 ET: FX market closed.
     from zoneinfo import ZoneInfo
     et = now_utc.astimezone(ZoneInfo("America/New_York"))
+    # Year-end holidays 2026/27: Dec 25 and Jan 1 closed, treated
+    # like a weekend (JST windows below).
+    jst = now_utc.astimezone(ZoneInfo("Asia/Tokyo")).replace(tzinfo=None)
+    for start, end in ((datetime(2026, 12, 25, 7), datetime(2026, 12, 28, 7)),
+                       (datetime(2027, 1, 1, 7), datetime(2027, 1, 4, 7))):
+        if start <= jst < end:
+            return True
     return (et.weekday() == 5 or
             (et.weekday() == 4 and et.hour >= 17) or
             (et.weekday() == 6 and et.hour < 17))

@@ -356,7 +356,8 @@ function renderBiasChart(rows) {
   const priceByTime = new Map();
   for (const r of rows) {
     // Sentiment fetched at T belongs to the last completed bar.
-    const t = Math.floor(Date.parse(r.ts) / 3600000) * 3600 - 3600;
+    let t = Math.floor(Date.parse(r.ts) / 3600000) * 3600 - 3600;
+    while (isWeekendTime(t)) t += 3600;
     const v = avgOf(r);
     if (v != null) byTime.set(t, v);
     if (r.price != null) priceByTime.set(t, r.price);

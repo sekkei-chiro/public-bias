@@ -718,8 +718,13 @@ def main():
                       and _hour_key(row[0]) != current_hour_key]
     prev_missing_cell = any(_missing_target_cells(row) for row in prev_hour_rows)
 
+    existing_keys = {_hour_key(row[0]) for row in rows if len(row) >= 2}
+    missing_hour_keys = sorted(
+        k for k in backfill_keys - existing_keys
+        if not is_weekend(datetime.datetime.strptime(k, '%Y-%m-%d %H')
+                          .replace(tzinfo=JST).astimezone(datetime.timezone.utc)))
     # C-3-c: Everything is full. No actions needed.
-    if has_current_hour and len(current_hour_rows) >= 10 and not current_missing_cell and not prev_missing_cell:
+    if has_current_hour and len(current_hour_rows) >= 10 and not current_missing_cell and not prev_missing_cell and not missing_hour_keys:
         log("[main] Current hour and previous hour are complete. Exiting.")
         return 0
 
@@ -749,6 +754,28 @@ def main():
                 writer.writerows(rows)
         else:
             log("[main] Backfill executed, but no cells were modified.")
+
+    # Create rows for whole hours GitHub dropped (no run that hour),
+    # using current fetch values; price from the exact OHLC bar.
+    gap_keys = [k for k in missing_hour_keys if k != current_hour_key]
+    if gap_keys:
+        ohlc_close = {(ts, pair): cl for ts, pair, o, h, l, cl in OHLC_BUFFER}
+        for key in gap_keys:
+            hour_jst = datetime.datetime.strptime(key, '%Y-%m-%d %H').replace(tzinfo=JST)
+            ts_str = (hour_jst + datetime.timedelta(minutes=59)).isoformat(timespec="seconds")
+            bar_epoch = int((hour_jst - datetime.timedelta(hours=1)).timestamp())
+            for pair in PAIRS:
+                rows.append([ts_str, pair, '', '',
+                             fmt_pct(fxssi.get(pair) if fxssi else None),
+                             fmt_pct(ig.get(pair) if ig else None),
+                             fmt_price(pair, ohlc_close.get((bar_epoch, pair))),
+                             fmt_pct(bigboss.get(pair) if bigboss else None)])
+        rows.sort(key=lambda r: (r[0], r[1]))
+        with open(CSV_PATH, "w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow(header)
+            writer.writerows(rows)
+        log(f"[main] Created rows for dropped hours: {gap_keys}")
 
     if need_all_fetch:
         os.makedirs(os.path.dirname(CSV_PATH), exist_ok=True)

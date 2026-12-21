@@ -5,7 +5,7 @@ on:
     # Hourly (UTC). Minute 5 instead of 0 to avoid the top-of-hour
     # congestion; GitHub may still delay scheduled runs by minutes
     # to tens of minutes. collector.py records the actual fetch time.
-    - cron: "7,27,47 * * * *"
+    - cron: "7,17,27,37,47,57 * * * *"
   workflow_dispatch:
 
 permissions:

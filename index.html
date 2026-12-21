@@ -347,6 +347,11 @@ function isWeekendTime(t) {
   const et = new Date(new Date(t * 1000).toLocaleString("en-US",
     { timeZone: "America/New_York" }));
   const d = et.getDay(), h = et.getHours();
+  const jst = new Date(new Date(t * 1000).toLocaleString("en-US",
+    { timeZone: "Asia/Tokyo" }));
+  for (const [a, b] of [[new Date(2026, 11, 25, 7), new Date(2026, 11, 28, 7)],
+                        [new Date(2027, 0, 1, 7), new Date(2027, 0, 4, 7)]])
+    if (jst >= a && jst < b) return true;
   return d === 6 || (d === 5 && h >= 16) || (d === 0 && h < 17);
 }
 function renderBiasChart(rows) {

@@ -525,8 +525,8 @@ def is_weekend(now_utc) -> bool:
     # Year-end holidays 2026/27: Dec 25 and Jan 1 closed, treated
     # like a weekend (JST windows below).
     jst = now_utc.astimezone(ZoneInfo("Asia/Tokyo")).replace(tzinfo=None)
-    for start, end in ((datetime(2026, 12, 25, 7), datetime(2026, 12, 28, 7)),
-                       (datetime(2027, 1, 1, 7), datetime(2027, 1, 4, 7))):
+    for start, end in ((datetime(2026, 12, 25, 8), datetime(2026, 12, 28, 7)),
+                       (datetime(2027, 1, 1, 8), datetime(2027, 1, 4, 7))):
         if start <= jst < end:
             return True
     return (et.weekday() == 5 or
